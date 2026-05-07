@@ -1,0 +1,2 @@
+[console_scripts]
+sharepoint-tool-manager = sharepoint_tool_manager.cli:main

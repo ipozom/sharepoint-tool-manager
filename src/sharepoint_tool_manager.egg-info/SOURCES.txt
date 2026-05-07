@@ -1,0 +1,16 @@
+README.md
+pyproject.toml
+src/sharepoint_tool_manager/__init__.py
+src/sharepoint_tool_manager/__main__.py
+src/sharepoint_tool_manager/auth.py
+src/sharepoint_tool_manager/cli.py
+src/sharepoint_tool_manager/errors.py
+src/sharepoint_tool_manager/sharepoint.py
+src/sharepoint_tool_manager/workbook.py
+src/sharepoint_tool_manager.egg-info/PKG-INFO
+src/sharepoint_tool_manager.egg-info/SOURCES.txt
+src/sharepoint_tool_manager.egg-info/dependency_links.txt
+src/sharepoint_tool_manager.egg-info/entry_points.txt
+src/sharepoint_tool_manager.egg-info/requires.txt
+src/sharepoint_tool_manager.egg-info/top_level.txt
+tests/test_cli.py

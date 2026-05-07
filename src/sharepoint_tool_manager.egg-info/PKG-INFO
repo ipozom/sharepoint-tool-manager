@@ -1,0 +1,112 @@
+Metadata-Version: 2.4
+Name: sharepoint-tool-manager
+Version: 0.1.0
+Summary: Runners for downloading and processing SharePoint-hosted Excel workbooks
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: msal<2,>=1.31.1
+Requires-Dist: openpyxl<4,>=3.1.5
+Requires-Dist: requests<3,>=2.32.3
+Provides-Extra: dev
+Requires-Dist: pytest<9,>=8.3.3; extra == "dev"
+
+# sharepoint-tool-manager
+
+Python runners for pulling Excel workbooks from SharePoint and processing them locally.
+
+## Current scope
+
+The first implementation supports three workflows:
+
+1. Download an Excel workbook from SharePoint or OneDrive using Microsoft Graph.
+2. Validate workbook structure against a simple contract.
+3. Extract rows from a worksheet into JSON.
+
+The code is organized so workbook download, authentication, and parsing stay centralized and can be reused by future runners.
+
+## Quick start
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e .[dev]
+python -m sharepoint_tool_manager --help
+```
+
+## Authentication
+
+Two auth modes are supported.
+
+### Device code
+
+Use this for local manual execution.
+
+Required environment variables:
+
+```bash
+export SPTM_AUTH_MODE=device-code
+export SPTM_TENANT_ID=<tenant-id>
+export SPTM_CLIENT_ID=<app-client-id>
+```
+
+### Client credentials
+
+Use this when you need unattended execution.
+
+Required environment variables:
+
+```bash
+export SPTM_AUTH_MODE=client-secret
+export SPTM_TENANT_ID=<tenant-id>
+export SPTM_CLIENT_ID=<app-client-id>
+export SPTM_CLIENT_SECRET=<client-secret>
+```
+
+## Commands
+
+### Fetch workbook
+
+```bash
+python -m sharepoint_tool_manager fetch \
+  --site-host contoso.sharepoint.com \
+  --site-path /sites/Finance \
+  --drive-id <drive-id> \
+  --item-path "Shared Documents/reporting/source.xlsx" \
+  --output downloads/source.xlsx
+```
+
+### Validate workbook
+
+```bash
+python -m sharepoint_tool_manager validate \
+  --workbook downloads/source.xlsx \
+  --contract sample-contract.json
+```
+
+The contract format is:
+
+```json
+{
+  "worksheets": [
+    {
+      "name": "Sheet1",
+      "headers": ["Id", "Name", "Status"]
+    }
+  ]
+}
+```
+
+### Extract worksheet rows
+
+```bash
+python -m sharepoint_tool_manager extract \
+  --workbook downloads/source.xlsx \
+  --worksheet Sheet1 \
+  --output output.json
+```
+
+## Next implementation steps
+
+1. Add config-file support for repeatable runner definitions.
+2. Add cached downloads and snapshot comparison.
+3. Add typed dataset adapters for workbook-specific business rules.

@@ -9,6 +9,7 @@ The first implementation supports three workflows:
 1. Download an Excel workbook from SharePoint or OneDrive using Microsoft Graph.
 2. Validate workbook structure against a simple contract.
 3. Extract rows from a worksheet into JSON.
+4. Compare two workbook snapshots and emit added, removed, and changed rows.
 
 The code is organized so workbook download, authentication, and parsing stay centralized and can be reused by future runners.
 
@@ -93,8 +94,61 @@ python -m sharepoint_tool_manager extract \
   --output output.json
 ```
 
+### Run a named runner from config
+
+Store repeatable runner definitions in a JSON file and execute them by name.
+
+```json
+{
+  "runners": {
+    "fetch-source": {
+      "command": "fetch",
+      "site_host": "contoso.sharepoint.com",
+      "site_path": "/sites/Finance",
+      "drive_id": "<drive-id>",
+      "item_path": "Shared Documents/reporting/source.xlsx",
+      "output": "downloads/source.xlsx"
+    },
+    "validate-source": {
+      "command": "validate",
+      "workbook": "downloads/source.xlsx",
+      "contract": "sample-contract.json"
+    },
+    "extract-source": {
+      "command": "extract",
+      "workbook": "downloads/source.xlsx",
+      "worksheet": "Sheet1",
+      "output": "artifacts/source.json"
+    }
+  }
+}
+```
+
+Run one of the configured runners:
+
+```bash
+python -m sharepoint_tool_manager run \
+  --config runners.json \
+  --runner extract-source
+```
+
+Relative paths inside the runner config are resolved from the config file location.
+
+### Compare workbook snapshots
+
+```bash
+python -m sharepoint_tool_manager compare \
+  --before-workbook snapshots/source-previous.xlsx \
+  --after-workbook downloads/source.xlsx \
+  --worksheet Sheet1 \
+  --key-column Id \
+  --output artifacts/source-diff.json
+```
+
+The comparison output includes `added`, `removed`, and `changed` rows. Each changed row includes the key value plus the before and after record payloads.
+
 ## Next implementation steps
 
-1. Add config-file support for repeatable runner definitions.
-2. Add cached downloads and snapshot comparison.
-3. Add typed dataset adapters for workbook-specific business rules.
+1. Add cached downloads and snapshot comparison.
+2. Add typed dataset adapters for workbook-specific business rules.
+3. Add secrets and tenant settings support through a project-level environment file.

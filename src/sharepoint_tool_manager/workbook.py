@@ -49,6 +49,20 @@ class ValidationResult:
     errors: list[str]
 
 
+@dataclass(frozen=True)
+class ComparisonResult:
+    added: list[dict[str, object]]
+    removed: list[dict[str, object]]
+    changed: list[dict[str, object]]
+
+    def to_dict(self) -> dict[str, list[dict[str, object]]]:
+        return {
+            "added": self.added,
+            "removed": self.removed,
+            "changed": self.changed,
+        }
+
+
 def validate_workbook(workbook_path: Path, contract: WorkbookContract) -> ValidationResult:
     workbook = _load_workbook(workbook_path)
     errors: list[str] = []
@@ -88,6 +102,58 @@ def extract_rows(workbook_path: Path, worksheet_name: str) -> list[dict[str, obj
         }
         rows.append(record)
     return rows
+
+
+def compare_worksheets(
+    before_workbook_path: Path,
+    after_workbook_path: Path,
+    worksheet_name: str,
+    key_column: str,
+) -> ComparisonResult:
+    before_rows = extract_rows(before_workbook_path, worksheet_name)
+    after_rows = extract_rows(after_workbook_path, worksheet_name)
+
+    before_index = _index_rows(before_rows, key_column, before_workbook_path)
+    after_index = _index_rows(after_rows, key_column, after_workbook_path)
+
+    before_keys = set(before_index)
+    after_keys = set(after_index)
+    shared_keys = before_keys & after_keys
+
+    added = [after_index[key] for key in _sort_keys(after_keys - before_keys)]
+    removed = [before_index[key] for key in _sort_keys(before_keys - after_keys)]
+    changed = [
+        {
+            "key": key,
+            "before": before_index[key],
+            "after": after_index[key],
+        }
+        for key in _sort_keys(shared_keys)
+        if before_index[key] != after_index[key]
+    ]
+    return ComparisonResult(added=added, removed=removed, changed=changed)
+
+
+def _index_rows(
+    rows: list[dict[str, object]],
+    key_column: str,
+    workbook_path: Path,
+) -> dict[object, dict[str, object]]:
+    indexed_rows: dict[object, dict[str, object]] = {}
+    for row in rows:
+        if key_column not in row:
+            raise WorkbookError(f"Key column '{key_column}' was not found in worksheet data from {workbook_path}")
+        key = row[key_column]
+        if key in (None, ""):
+            raise WorkbookError(f"Key column '{key_column}' contains an empty value in {workbook_path}")
+        if key in indexed_rows:
+            raise WorkbookError(f"Duplicate key '{key}' found for column '{key_column}' in {workbook_path}")
+        indexed_rows[key] = row
+    return indexed_rows
+
+
+def _sort_keys(keys: set[object]) -> list[object]:
+    return sorted(keys, key=lambda value: str(value))
 
 
 def _load_workbook(workbook_path: Path):

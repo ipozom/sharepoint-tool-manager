@@ -1,0 +1,12 @@
+{
+  "worksheets": [
+    {
+      "name": "Sheet1",
+      "headers": [
+        "Id",
+        "Name",
+        "Status"
+      ]
+    }
+  ]
+}

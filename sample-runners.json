@@ -1,0 +1,31 @@
+{
+  "runners": {
+    "fetch-source": {
+      "command": "fetch",
+      "site_host": "contoso.sharepoint.com",
+      "site_path": "/sites/Finance",
+      "drive_id": "<drive-id>",
+      "item_path": "Shared Documents/reporting/source.xlsx",
+      "output": "downloads/source.xlsx"
+    },
+    "validate-source": {
+      "command": "validate",
+      "workbook": "downloads/source.xlsx",
+      "contract": "sample-contract.json"
+    },
+    "extract-source": {
+      "command": "extract",
+      "workbook": "downloads/source.xlsx",
+      "worksheet": "Sheet1",
+      "output": "artifacts/source.json"
+    },
+    "compare-source": {
+      "command": "compare",
+      "before_workbook": "snapshots/source-previous.xlsx",
+      "after_workbook": "downloads/source.xlsx",
+      "worksheet": "Sheet1",
+      "key_column": "Id",
+      "output": "artifacts/source-diff.json"
+    }
+  }
+}

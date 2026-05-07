@@ -5,9 +5,11 @@ import json
 from pathlib import Path
 
 from .auth import AuthConfig, TokenProvider
+from .config import RunnerCatalog
+from .errors import ConfigurationError
 from .errors import SharePointToolManagerError
 from .sharepoint import GraphSharePointClient
-from .workbook import WorkbookContract, extract_rows, validate_workbook
+from .workbook import WorkbookContract, compare_worksheets, extract_rows, validate_workbook
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,6 +35,17 @@ def build_parser() -> argparse.ArgumentParser:
     extract_parser.add_argument("--worksheet", required=True, help="Worksheet to read")
     extract_parser.add_argument("--output", type=Path, help="Optional path to write JSON output")
 
+    compare_parser = subparsers.add_parser("compare", help="Compare worksheet rows between two workbooks")
+    compare_parser.add_argument("--before-workbook", required=True, type=Path, help="Path to the earlier workbook")
+    compare_parser.add_argument("--after-workbook", required=True, type=Path, help="Path to the later workbook")
+    compare_parser.add_argument("--worksheet", required=True, help="Worksheet to compare")
+    compare_parser.add_argument("--key-column", required=True, help="Column used to identify rows across snapshots")
+    compare_parser.add_argument("--output", type=Path, help="Optional path to write JSON diff output")
+
+    run_parser = subparsers.add_parser("run", help="Run a named runner from a JSON config file")
+    run_parser.add_argument("--config", required=True, type=Path, help="Path to the runner config JSON file")
+    run_parser.add_argument("--runner", required=True, help="Runner name to execute")
+
     return parser
 
 
@@ -40,16 +53,24 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        if args.command == "fetch":
-            return _handle_fetch(args)
-        if args.command == "validate":
-            return _handle_validate(args)
-        if args.command == "extract":
-            return _handle_extract(args)
-        parser.error(f"Unsupported command: {args.command}")
+        return _execute_command(args)
     except SharePointToolManagerError as exc:
         parser.exit(status=1, message=f"error: {exc}\n")
     return 0
+
+
+def _execute_command(args: argparse.Namespace) -> int:
+    if args.command == "fetch":
+        return _handle_fetch(args)
+    if args.command == "validate":
+        return _handle_validate(args)
+    if args.command == "extract":
+        return _handle_extract(args)
+    if args.command == "compare":
+        return _handle_compare(args)
+    if args.command == "run":
+        return _handle_run(args)
+    raise ConfigurationError(f"Unsupported command: {args.command}")
 
 
 def _handle_fetch(args: argparse.Namespace) -> int:
@@ -89,3 +110,31 @@ def _handle_extract(args: argparse.Namespace) -> int:
     else:
         print(payload)
     return 0
+
+
+def _handle_compare(args: argparse.Namespace) -> int:
+    comparison = compare_worksheets(
+        before_workbook_path=args.before_workbook,
+        after_workbook_path=args.after_workbook,
+        worksheet_name=args.worksheet,
+        key_column=args.key_column,
+    )
+    payload = json.dumps(comparison.to_dict(), indent=2, default=str)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(payload + "\n", encoding="utf-8")
+        print(
+            "Compared workbooks: "
+            f"{len(comparison.added)} added, "
+            f"{len(comparison.removed)} removed, "
+            f"{len(comparison.changed)} changed"
+        )
+    else:
+        print(payload)
+    return 0
+
+
+def _handle_run(args: argparse.Namespace) -> int:
+    runner_catalog = RunnerCatalog.from_file(args.config)
+    runner_args = runner_catalog.get_namespace(args.runner)
+    return _execute_command(runner_args)

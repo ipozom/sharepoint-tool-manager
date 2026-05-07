@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 from pathlib import Path
 from urllib.parse import quote
 
@@ -37,6 +38,19 @@ class GraphSharePointClient:
         output_path.write_bytes(response.content)
         return output_path
 
+    def download_shared_item(self, share_url: str, output_path: Path) -> Path:
+        encoded_share_url = _encode_share_url(share_url)
+        download_url = f"https://graph.microsoft.com/v1.0/shares/{encoded_share_url}/driveItem/content"
+        response = requests.get(
+            download_url,
+            headers=self._headers(),
+            timeout=60,
+        )
+        if response.status_code >= 400:
+            raise SharePointApiError(self._format_error(response))
+        output_path.write_bytes(response.content)
+        return output_path
+
     def _request(self, url: str) -> dict:
         response = requests.get(url, headers=self._headers(), timeout=30)
         if response.status_code >= 400:
@@ -58,3 +72,10 @@ class GraphSharePointClient:
         error = payload.get("error", {})
         message = error.get("message") or response.text or "Graph request failed"
         return f"HTTP {response.status_code}: {message}"
+
+
+def _encode_share_url(share_url: str) -> str:
+    raw_bytes = share_url.encode("utf-8")
+    encoded = base64.b64encode(raw_bytes).decode("utf-8")
+    encoded = encoded.rstrip("=").replace("/", "_").replace("+", "-")
+    return f"u!{encoded}"

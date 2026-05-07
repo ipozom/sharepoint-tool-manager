@@ -20,10 +20,11 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     fetch_parser = subparsers.add_parser("fetch", help="Download a workbook from SharePoint")
-    fetch_parser.add_argument("--site-host", required=True, help="SharePoint host, for example contoso.sharepoint.com")
-    fetch_parser.add_argument("--site-path", required=True, help="Site path, for example /sites/Finance")
-    fetch_parser.add_argument("--drive-id", required=True, help="Drive identifier containing the workbook")
-    fetch_parser.add_argument("--item-path", required=True, help="Drive-relative path to the workbook")
+    fetch_parser.add_argument("--share-url", help="SharePoint or OneDrive sharing URL for the workbook")
+    fetch_parser.add_argument("--site-host", help="SharePoint host, for example contoso.sharepoint.com")
+    fetch_parser.add_argument("--site-path", help="Site path, for example /sites/Finance")
+    fetch_parser.add_argument("--drive-id", help="Drive identifier containing the workbook")
+    fetch_parser.add_argument("--item-path", help="Drive-relative path to the workbook")
     fetch_parser.add_argument("--output", required=True, type=Path, help="Path to write the downloaded workbook")
 
     validate_parser = subparsers.add_parser("validate", help="Validate workbook structure")
@@ -77,14 +78,26 @@ def _handle_fetch(args: argparse.Namespace) -> int:
     auth_config = AuthConfig.from_env()
     token_provider = TokenProvider(auth_config)
     client = GraphSharePointClient(token_provider)
-    site_id = client.resolve_site_id(site_host=args.site_host, site_path=args.site_path)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    client.download_drive_item(
-        site_id=site_id,
-        drive_id=args.drive_id,
-        item_path=args.item_path,
-        output_path=args.output,
-    )
+    if args.share_url:
+        client.download_shared_item(share_url=args.share_url, output_path=args.output)
+    else:
+        missing_arguments = [
+            argument_name
+            for argument_name in ("site_host", "site_path", "drive_id", "item_path")
+            if not getattr(args, argument_name)
+        ]
+        if missing_arguments:
+            raise ConfigurationError(
+                "Fetch requires either --share-url or all of: --site-host, --site-path, --drive-id, --item-path"
+            )
+        site_id = client.resolve_site_id(site_host=args.site_host, site_path=args.site_path)
+        client.download_drive_item(
+            site_id=site_id,
+            drive_id=args.drive_id,
+            item_path=args.item_path,
+            output_path=args.output,
+        )
     print(f"Downloaded workbook to {args.output}")
     return 0
 

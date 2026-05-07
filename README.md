@@ -64,6 +64,14 @@ python -m sharepoint_tool_manager fetch \
   --output downloads/source.xlsx
 ```
 
+If you already have the Excel share URL, you can fetch directly from that link instead of discovering `drive_id` and `item_path`.
+
+```bash
+python -m sharepoint_tool_manager fetch \
+  --share-url "https://solucionesnetready-my.sharepoint.com/:x:/r/personal/ipozo_netreadysolutions_com/_layouts/15/Doc2.aspx?action=editNew&sourcedoc=%7Bffb6b311-f001-401d-803c-bac06531ee77%7D&wdExp=TEAMS-TREATMENT&web=1" \
+  --output downloads/source.xlsx
+```
+
 ### Validate workbook
 
 ```bash
@@ -103,10 +111,7 @@ Store repeatable runner definitions in a JSON file and execute them by name.
   "runners": {
     "fetch-source": {
       "command": "fetch",
-      "site_host": "contoso.sharepoint.com",
-      "site_path": "/sites/Finance",
-      "drive_id": "<drive-id>",
-      "item_path": "Shared Documents/reporting/source.xlsx",
+      "share_url": "https://solucionesnetready-my.sharepoint.com/:x:/r/personal/ipozo_netreadysolutions_com/_layouts/15/Doc2.aspx?action=editNew&sourcedoc=%7Bffb6b311-f001-401d-803c-bac06531ee77%7D&wdExp=TEAMS-TREATMENT&web=1",
       "output": "downloads/source.xlsx"
     },
     "validate-source": {
@@ -133,6 +138,17 @@ python -m sharepoint_tool_manager run \
 ```
 
 Relative paths inside the runner config are resolved from the config file location.
+
+For your OneDrive-style link, using `share_url` is the correct option. The older `site_host` and `site_path` values that can be inferred from the same URL would be:
+
+```json
+{
+  "site_host": "solucionesnetready-my.sharepoint.com",
+  "site_path": "/personal/ipozo_netreadysolutions_com"
+}
+```
+
+But `drive_id` and `item_path` cannot be recovered reliably from that web URL alone, which is why `share_url` is the better fetch configuration.
 
 ### Compare workbook snapshots
 

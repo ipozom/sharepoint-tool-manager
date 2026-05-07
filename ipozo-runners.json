@@ -1,0 +1,28 @@
+{
+  "runners": {
+    "fetch-source": {
+      "command": "fetch",
+      "share_url": "https://solucionesnetready-my.sharepoint.com/:x:/r/personal/ipozo_netreadysolutions_com/_layouts/15/Doc2.aspx?action=editNew&sourcedoc=%7Bffb6b311-f001-401d-803c-bac06531ee77%7D&wdExp=TEAMS-TREATMENT&web=1",
+      "output": "downloads/source.xlsx"
+    },
+    "validate-source": {
+      "command": "validate",
+      "workbook": "downloads/source.xlsx",
+      "contract": "sample-contract.json"
+    },
+    "extract-source": {
+      "command": "extract",
+      "workbook": "downloads/source.xlsx",
+      "worksheet": "Sheet1",
+      "output": "artifacts/source.json"
+    },
+    "compare-source": {
+      "command": "compare",
+      "before_workbook": "snapshots/source-previous.xlsx",
+      "after_workbook": "downloads/source.xlsx",
+      "worksheet": "Sheet1",
+      "key_column": "Id",
+      "output": "artifacts/source-diff.json"
+    }
+  }
+}

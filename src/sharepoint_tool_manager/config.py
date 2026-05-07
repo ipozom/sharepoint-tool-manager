@@ -10,13 +10,13 @@ from .errors import ConfigurationError
 
 SUPPORTED_COMMANDS = {"fetch", "validate", "extract", "compare"}
 ALLOWED_ARGUMENTS = {
-    "fetch": {"site_host", "site_path", "drive_id", "item_path", "output"},
+    "fetch": {"share_url", "site_host", "site_path", "drive_id", "item_path", "output"},
     "validate": {"workbook", "contract"},
     "extract": {"workbook", "worksheet", "output"},
     "compare": {"before_workbook", "after_workbook", "worksheet", "key_column", "output"},
 }
 REQUIRED_ARGUMENTS = {
-    "fetch": {"site_host", "site_path", "drive_id", "item_path", "output"},
+    "fetch": {"output"},
     "validate": {"workbook", "contract"},
     "extract": {"workbook", "worksheet"},
     "compare": {"before_workbook", "after_workbook", "worksheet", "key_column"},
@@ -101,6 +101,9 @@ def _parse_runner_definition(name: str, payload: object, base_dir: Path) -> Runn
             f"Runner '{name}' is missing required arguments for '{command}': {', '.join(missing_arguments)}"
         )
 
+    if command == "fetch":
+        _validate_fetch_arguments(name=name, argument_keys=argument_keys)
+
     unexpected_arguments = sorted(argument_keys - ALLOWED_ARGUMENTS[command])
     if unexpected_arguments:
         raise ConfigurationError(
@@ -125,6 +128,20 @@ def _parse_runner_definition(name: str, payload: object, base_dir: Path) -> Runn
 
 def _normalize_option_name(argument_name: str) -> str:
     return argument_name.replace("-", "_")
+
+
+def _validate_fetch_arguments(name: str, argument_keys: set[str]) -> None:
+    has_share_url = "share_url" in argument_keys
+    has_path_mode_arguments = {"site_host", "site_path", "drive_id", "item_path"}.issubset(argument_keys)
+
+    if has_share_url:
+        return
+    if has_path_mode_arguments:
+        return
+
+    raise ConfigurationError(
+        f"Runner '{name}' must define either 'share_url' or all of 'site_host', 'site_path', 'drive_id', 'item_path'"
+    )
 
 
 def _normalize_argument(command: str, argument_name: str, argument_value: object, base_dir: Path) -> object:

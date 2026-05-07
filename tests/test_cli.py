@@ -2,10 +2,15 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from openpyxl import Workbook
+import pytest
 
 from sharepoint_tool_manager.cli import main
+from sharepoint_tool_manager.config import RunnerCatalog
+from sharepoint_tool_manager.errors import ConfigurationError
+from sharepoint_tool_manager.sharepoint import _encode_share_url
 
 
 def test_extract_command_writes_json(tmp_path: Path) -> None:
@@ -225,3 +230,59 @@ def test_run_command_executes_compare_runner_with_hyphenated_option_names(tmp_pa
             }
         ],
     }
+
+
+def test_runner_catalog_supports_fetch_share_url(tmp_path: Path) -> None:
+    config_path = tmp_path / "runners.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "runners": {
+                    "fetch-source": {
+                        "command": "fetch",
+                        "share_url": "https://solucionesnetready-my.sharepoint.com/:x:/r/personal/ipozo_netreadysolutions_com/_layouts/15/Doc2.aspx?action=editNew&sourcedoc=%7Bffb6b311-f001-401d-803c-bac06531ee77%7D&wdExp=TEAMS-TREATMENT&web=1",
+                        "output": "downloads/source.xlsx",
+                    }
+                }
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    namespace = RunnerCatalog.from_file(config_path).get_namespace("fetch-source")
+
+    assert namespace.command == "fetch"
+    assert namespace.share_url.startswith("https://solucionesnetready-my.sharepoint.com/")
+    assert namespace.output == tmp_path / "downloads" / "source.xlsx"
+
+
+def test_runner_catalog_requires_share_url_or_drive_path_for_fetch(tmp_path: Path) -> None:
+    config_path = tmp_path / "runners.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "runners": {
+                    "fetch-source": {
+                        "command": "fetch",
+                        "output": "downloads/source.xlsx",
+                    }
+                }
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ConfigurationError, match="must define either 'share_url'"):
+        RunnerCatalog.from_file(config_path)
+
+
+def test_encode_share_url_produces_graph_share_identifier() -> None:
+    share_url = "https://contoso.sharepoint.com/:x:/r/personal/user_contoso_com/Documents/example.xlsx?web=1"
+
+    encoded = _encode_share_url(share_url)
+
+    assert encoded.startswith("u!")
+    assert "/" not in encoded
+    assert "+" not in encoded
